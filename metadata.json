@@ -1,0 +1,6 @@
+{
+  "name": "Mizoram Police Constable (UB) Prep",
+  "description": "Mobile-first exam preparation studio for the Mizoram Police Constable (UB) Written Exam with structured notes, math formula sheets, chapter-wise quizzes, timed mock tests, and bookmark revision.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
