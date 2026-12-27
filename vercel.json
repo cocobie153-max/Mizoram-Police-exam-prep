@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!api/|sw\\.js|manifest\\.json|icon\\.svg|apple-touch-icon\\.png|pwa-).*)",
+      "source": "/((?!sw\\.js|manifest\\.json|icon\\.svg|apple-touch-icon\\.png|pwa-|assets/|src/).*)",
       "destination": "/index.html"
     }
   ]

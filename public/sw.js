@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mz-police-prep-v2';
+const CACHE_NAME = 'mz-police-prep-v3';
 
 const PRECACHE_ASSETS = [
   '/',
