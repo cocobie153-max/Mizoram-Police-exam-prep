@@ -634,7 +634,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                 className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-xs sm:text-sm text-rose-800 dark:text-rose-200 flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{noteError}</span>
+                <span className="min-w-0 break-words font-mono text-xs leading-relaxed">
+                  {noteError}
+                </span>
               </div>
             )}
 
@@ -893,7 +895,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                 className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-xs sm:text-sm text-rose-800 dark:text-rose-200 flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{quizError}</span>
+                <span className="min-w-0 break-words font-mono text-xs leading-relaxed">
+                  {quizError}
+                </span>
               </div>
             )}
 

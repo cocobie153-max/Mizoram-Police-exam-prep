@@ -24,10 +24,10 @@ const SUBJECT_LABELS = {
 const VALID_SUBJECT_IDS = new Set(Object.keys(SUBJECT_LABELS));
 
 function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     const err = new Error(
-      'GEMINI_API_KEY is not configured. Please check your API key in the Settings > Secrets panel.'
+      'Missing API key: neither process.env.GEMINI_API_KEY nor process.env.VITE_GEMINI_API_KEY is set on the server. Add GEMINI_API_KEY in Vercel Project Settings > Environment Variables (or Settings > Secrets in AI Studio).'
     );
     (err as Error & { status?: number }).status = 500;
     throw err;
@@ -38,37 +38,42 @@ function getGeminiClient() {
   });
 }
 
-function formatApiError(error: unknown): { status: number; message: string } {
+function formatApiError(error: unknown): { status: number; message: string; code?: string } {
   const raw = error instanceof Error ? error.message : String(error);
   const statusProp =
     typeof error === 'object' && error !== null && 'status' in error
       ? Number((error as { status?: unknown }).status)
       : NaN;
+  const codeProp =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : undefined;
 
-  if (raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED') || statusProp === 403) {
-    return {
-      status: 403,
-      message: 'API key was rejected. Please verify your GEMINI_API_KEY in the Settings > Secrets panel.',
-    };
+  const status =
+    Number.isFinite(statusProp) && statusProp >= 400 && statusProp < 600
+      ? statusProp
+      : raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED')
+      ? 403
+      : raw.includes('RESOURCE_EXHAUSTED')
+      ? 429
+      : raw.includes('NOT_FOUND')
+      ? 404
+      : 500;
+
+  const prefix = codeProp ? `[${status} ${codeProp}] ` : `[${status}] `;
+  const detail = raw || 'Unknown error while calling Gemini API.';
+
+  let hint = '';
+  if (raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED')) {
+    hint = ' (Check your API key in Settings > Secrets or Vercel Environment Variables.)';
+  } else if (raw.includes('RESOURCE_EXHAUSTED')) {
+    hint = ' (Rate limit or quota reached — wait a moment or check billing tier.)';
   }
-  if (raw.includes('RESOURCE_EXHAUSTED') || statusProp === 429) {
-    return {
-      status: 429,
-      message: 'Rate limit or quota reached for the Gemini API. Please wait a moment and try again.',
-    };
-  }
-  if (raw.includes('NOT_FOUND') || statusProp === 404) {
-    return {
-      status: 404,
-      message: `Model "${GEMINI_MODEL}" could not be found. Please try again later.`,
-    };
-  }
-  if (raw.includes('GEMINI_API_KEY is not configured')) {
-    return { status: 500, message: raw };
-  }
+
   return {
-    status: Number.isFinite(statusProp) && statusProp >= 400 && statusProp < 600 ? statusProp : 500,
-    message: raw || 'Failed to generate study content. Please try again.',
+    status,
+    code: codeProp,
+    message: `${prefix}${detail}${hint}`,
   };
 }
 
