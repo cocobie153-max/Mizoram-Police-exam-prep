@@ -8,11 +8,17 @@ import {
   Monitor,
   Search,
 } from 'lucide-react';
-import { EXAM_DATA, SUBJECT_SUMMARIES } from '../data/examData';
-import { SubjectId } from '../types';
+import {
+  SUBJECT_SUMMARIES,
+  getFormulaId,
+  getNoteId,
+  getQuestionId,
+} from '../data/examData';
+import { SubjectData, SubjectId } from '../types';
 import { PracticedRecord } from '../hooks/useStudyStore';
 
 interface SubjectsViewProps {
+  subjects: SubjectData[];
   readNotes: string[];
   reviewedFormulas: string[];
   practicedQuestions: PracticedRecord;
@@ -28,6 +34,7 @@ const SUBJECT_ICONS: Record<SubjectId, React.ComponentType<{ className?: string 
 };
 
 export const SubjectsView: React.FC<SubjectsViewProps> = ({
+  subjects,
   readNotes,
   reviewedFormulas,
   practicedQuestions,
@@ -36,7 +43,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   const [query, setQuery] = useState('');
 
   const trimmed = query.trim().toLowerCase();
-  const filtered = EXAM_DATA.subjects.filter((subject) => {
+  const filtered = subjects.filter((subject) => {
     if (!trimmed) return true;
     const matchName = subject.name.toLowerCase().includes(trimmed);
     const matchNote = subject.notes?.some(
@@ -51,6 +58,8 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
     return matchName || matchNote || matchFormula || matchQ;
   });
 
+  const totalQuestionsLoaded = subjects.reduce((acc, s) => acc + s.questions.length, 0);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -59,7 +68,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
             Subjects & Syllabus
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-1">
-            Chapter-wise notes, math formula sheets, and topic practice for all 100 official marks weightage.
+            All 5 official subjects with complete chapters, formula sheets, and {totalQuestionsLoaded} practice MCQs.
           </p>
         </div>
 
@@ -126,14 +135,14 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
             ? subject.formulas?.length ?? 0
             : subject.notes?.length ?? 0;
           const studyDone = isMath
-            ? (subject.formulas ?? []).filter((_, i) =>
-                reviewedFormulas.includes(`${subject.id}__formula_${i}`)
+            ? (subject.formulas ?? []).filter((f, i) =>
+                reviewedFormulas.includes(getFormulaId(subject.id, f, i))
               ).length
-            : (subject.notes ?? []).filter((_, i) =>
-                readNotes.includes(`${subject.id}__note_${i}`)
+            : (subject.notes ?? []).filter((n, i) =>
+                readNotes.includes(getNoteId(subject.id, n, i))
               ).length;
-          const qDone = subject.questions.filter((_, i) =>
-            Boolean(practicedQuestions[`${subject.id}__q_${i}`])
+          const qDone = subject.questions.filter((q, i) =>
+            Boolean(practicedQuestions[getQuestionId(subject.id, q, i)])
           ).length;
 
           return (
@@ -187,14 +196,12 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
                 {isMath
                   ? subject.formulas?.map((f, fIdx) => (
                       <button
-                        key={f.topic}
+                        key={getFormulaId(subject.id, f, fIdx)}
                         type="button"
                         onClick={() => onOpenSubject(subject.id, 'study')}
                         className="text-left px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/45 hover:bg-blue-50/70 dark:hover:bg-blue-500/10 text-sm text-slate-700 dark:text-slate-200 transition-colors cursor-pointer flex items-center justify-between gap-2"
                       >
-                        <span className="truncate font-medium">
-                          {fIdx + 1}. {f.topic}
-                        </span>
+                        <span className="truncate font-medium">{f.topic}</span>
                         <span className="text-xs font-mono text-slate-400 shrink-0">
                           {f.formula_list.length}
                         </span>
@@ -202,14 +209,12 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
                     ))
                   : subject.notes?.map((n, nIdx) => (
                       <button
-                        key={n.chapter}
+                        key={getNoteId(subject.id, n, nIdx)}
                         type="button"
                         onClick={() => onOpenSubject(subject.id, 'study')}
                         className="text-left px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/45 hover:bg-blue-50/70 dark:hover:bg-blue-500/10 text-sm text-slate-700 dark:text-slate-200 transition-colors cursor-pointer flex items-center justify-between gap-2"
                       >
-                        <span className="truncate font-medium">
-                          {nIdx + 1}. {n.chapter}
-                        </span>
+                        <span className="truncate font-medium">{n.chapter}</span>
                         <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
                       </button>
                     ))}

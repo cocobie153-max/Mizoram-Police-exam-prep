@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mz-police-prep-v1';
+const CACHE_NAME = 'mz-police-prep-v2';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -44,6 +44,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  if (url.pathname.startsWith('/api/')) return;
+
   const isSameOrigin = url.origin === self.location.origin;
   const isGoogleFonts =
     url.origin === 'https://fonts.googleapis.com' ||

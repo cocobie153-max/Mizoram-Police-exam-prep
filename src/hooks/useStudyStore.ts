@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookmarkItem, MockTestResult, SubjectId } from '../types';
+import {
+  BookmarkItem,
+  FormulaGroup,
+  MockTestResult,
+  QuizQuestion,
+  StudyNote,
+  SubjectId,
+} from '../types';
 
 const STORAGE_KEYS = {
   theme: 'mpub_theme_v1',
@@ -8,6 +15,9 @@ const STORAGE_KEYS = {
   reviewedFormulas: 'mpub_reviewed_formulas_v1',
   practicedQuestions: 'mpub_practiced_questions_v1',
   mockHistory: 'mpub_mock_history_v1',
+  customNotes: 'mpub_custom_notes_v1',
+  customFormulas: 'mpub_custom_formulas_v1',
+  customQuestions: 'mpub_custom_questions_v1',
 };
 
 function readJson<T>(key: string, fallback: T): T {
@@ -37,6 +47,10 @@ export type PracticedRecord = Record<
     answeredAt: string;
   }
 >;
+
+export type CustomNotesMap = Partial<Record<SubjectId, StudyNote[]>>;
+export type CustomFormulasMap = Partial<Record<SubjectId, FormulaGroup[]>>;
+export type CustomQuestionsMap = Partial<Record<SubjectId, QuizQuestion[]>>;
 
 export function useStudyStore() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -68,6 +82,18 @@ export function useStudyStore() {
 
   const [mockHistory, setMockHistory] = useState<MockTestResult[]>(() =>
     readJson<MockTestResult[]>(STORAGE_KEYS.mockHistory, [])
+  );
+
+  const [customNotes, setCustomNotes] = useState<CustomNotesMap>(() =>
+    readJson<CustomNotesMap>(STORAGE_KEYS.customNotes, {})
+  );
+
+  const [customFormulas, setCustomFormulas] = useState<CustomFormulasMap>(() =>
+    readJson<CustomFormulasMap>(STORAGE_KEYS.customFormulas, {})
+  );
+
+  const [customQuestions, setCustomQuestions] = useState<CustomQuestionsMap>(() =>
+    readJson<CustomQuestionsMap>(STORAGE_KEYS.customQuestions, {})
   );
 
   useEffect(() => {
@@ -103,6 +129,18 @@ export function useStudyStore() {
   useEffect(() => {
     writeJson(STORAGE_KEYS.mockHistory, mockHistory);
   }, [mockHistory]);
+
+  useEffect(() => {
+    writeJson(STORAGE_KEYS.customNotes, customNotes);
+  }, [customNotes]);
+
+  useEffect(() => {
+    writeJson(STORAGE_KEYS.customFormulas, customFormulas);
+  }, [customFormulas]);
+
+  useEffect(() => {
+    writeJson(STORAGE_KEYS.customQuestions, customQuestions);
+  }, [customQuestions]);
 
   const toggleDarkMode = useCallback(() => {
     setDarkMode((prev) => !prev);
@@ -170,6 +208,61 @@ export function useStudyStore() {
     setMockHistory((prev) => [result, ...prev].slice(0, 12));
   }, []);
 
+  const addCustomNote = useCallback((subjectId: SubjectId, note: StudyNote) => {
+    setCustomNotes((prev) => ({
+      ...prev,
+      [subjectId]: [...(prev[subjectId] ?? []), note],
+    }));
+  }, []);
+
+  const deleteCustomNote = useCallback((subjectId: SubjectId, customId: string) => {
+    setCustomNotes((prev) => ({
+      ...prev,
+      [subjectId]: (prev[subjectId] ?? []).filter((n) => n.customId !== customId),
+    }));
+    const fullId = `${subjectId}__${customId}`;
+    setReadNotes((prev) => prev.filter((id) => id !== fullId));
+    setBookmarks((prev) => prev.filter((b) => b.id !== fullId));
+  }, []);
+
+  const addCustomFormula = useCallback((subjectId: SubjectId, formula: FormulaGroup) => {
+    setCustomFormulas((prev) => ({
+      ...prev,
+      [subjectId]: [...(prev[subjectId] ?? []), formula],
+    }));
+  }, []);
+
+  const deleteCustomFormula = useCallback((subjectId: SubjectId, customId: string) => {
+    setCustomFormulas((prev) => ({
+      ...prev,
+      [subjectId]: (prev[subjectId] ?? []).filter((f) => f.customId !== customId),
+    }));
+    const fullId = `${subjectId}__${customId}`;
+    setReviewedFormulas((prev) => prev.filter((id) => id !== fullId));
+    setBookmarks((prev) => prev.filter((b) => b.id !== fullId));
+  }, []);
+
+  const addCustomQuestions = useCallback((subjectId: SubjectId, newQuestions: QuizQuestion[]) => {
+    setCustomQuestions((prev) => ({
+      ...prev,
+      [subjectId]: [...(prev[subjectId] ?? []), ...newQuestions],
+    }));
+  }, []);
+
+  const deleteCustomQuestion = useCallback((subjectId: SubjectId, customId: string) => {
+    setCustomQuestions((prev) => ({
+      ...prev,
+      [subjectId]: (prev[subjectId] ?? []).filter((q) => q.customId !== customId),
+    }));
+    const fullId = `${subjectId}__${customId}`;
+    setPracticedQuestions((prev) => {
+      const next = { ...prev };
+      delete next[fullId];
+      return next;
+    });
+    setBookmarks((prev) => prev.filter((b) => b.id !== fullId));
+  }, []);
+
   return {
     darkMode,
     toggleDarkMode,
@@ -186,5 +279,14 @@ export function useStudyStore() {
     resetSubjectPractice,
     mockHistory,
     addMockResult,
+    customNotes,
+    customFormulas,
+    customQuestions,
+    addCustomNote,
+    deleteCustomNote,
+    addCustomFormula,
+    deleteCustomFormula,
+    addCustomQuestions,
+    deleteCustomQuestion,
   };
 }

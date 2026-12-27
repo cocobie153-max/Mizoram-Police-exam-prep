@@ -8,11 +8,16 @@ export type SubjectId =
 export interface StudyNote {
   chapter: string;
   content: string;
+  customId?: string;
+  isCustom?: boolean;
 }
 
 export interface FormulaGroup {
   topic: string;
   formula_list: string[];
+  shortcuts?: string[];
+  customId?: string;
+  isCustom?: boolean;
 }
 
 export interface QuizQuestion {
@@ -20,6 +25,8 @@ export interface QuizQuestion {
   options: string[];
   answer: string;
   explanation: string;
+  customId?: string;
+  isCustom?: boolean;
 }
 
 export interface SubjectData {

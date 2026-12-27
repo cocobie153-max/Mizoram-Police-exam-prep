@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   BookOpen,
   Bookmark,
@@ -7,7 +7,7 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
-import { EXAM_DATA } from './data/examData';
+import { getMergedSubjects } from './data/examData';
 import { useStudyStore } from './hooks/useStudyStore';
 import { AppView, SubjectId } from './types';
 import { DashboardView } from './components/DashboardView';
@@ -37,6 +37,12 @@ export default function App() {
   const [subjectInitialTab, setSubjectInitialTab] = useState<'study' | 'practice'>('study');
   const [isExamRunning, setIsExamRunning] = useState(false);
 
+  const mergedSubjects = useMemo(
+    () =>
+      getMergedSubjects(store.customNotes, store.customFormulas, store.customQuestions),
+    [store.customNotes, store.customFormulas, store.customQuestions]
+  );
+
   const navigate = useCallback((nextView: AppView) => {
     setView(nextView);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -50,7 +56,7 @@ export default function App() {
   }, []);
 
   const activeSubject =
-    EXAM_DATA.subjects.find((s) => s.id === activeSubjectId) ?? EXAM_DATA.subjects[0];
+    mergedSubjects.find((s) => s.id === activeSubjectId) ?? mergedSubjects[0];
 
   const navItems: { id: AppView; label: string; icon: typeof Home }[] = [
     { id: 'home', label: 'Home', icon: Home },
@@ -64,10 +70,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F6F9] text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 transition-colors">
-      {/* Top Bar (3-zone contract on desktop, compact 48px bar on mobile) */}
+      {/* Top Bar */}
       <header className="sticky top-0 z-30 h-12 lg:h-16 bg-white/90 dark:bg-[#0B1120]/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
-          {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
             onClick={() => navigate('home')}
@@ -76,7 +81,6 @@ export default function App() {
             Mizoram Police Prep
           </button>
 
-          {/* Zone 2: Clean single-line navigation links (Desktop) */}
           <nav
             aria-label="Primary navigation"
             className="hidden md:flex items-center gap-6 text-sm font-medium"
@@ -103,7 +107,6 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Install Prompt & Theme Toggle */}
           <div className="flex items-center gap-2 shrink-0">
             <PWAInstallButton />
             <button
@@ -129,7 +132,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Container */}
+      {/* Main Content */}
       <main
         className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 ${
           isExamRunning ? 'pb-12' : 'pb-24 md:pb-14'
@@ -137,6 +140,7 @@ export default function App() {
       >
         {view === 'home' && (
           <DashboardView
+            subjects={mergedSubjects}
             readNotes={store.readNotes}
             reviewedFormulas={store.reviewedFormulas}
             practicedQuestions={store.practicedQuestions}
@@ -151,6 +155,7 @@ export default function App() {
 
         {view === 'subjects' && (
           <SubjectsView
+            subjects={mergedSubjects}
             readNotes={store.readNotes}
             reviewedFormulas={store.reviewedFormulas}
             practicedQuestions={store.practicedQuestions}
@@ -171,6 +176,12 @@ export default function App() {
             onToggleFormulaReviewed={store.toggleFormulaReviewed}
             onRecordAnswer={store.recordPracticeAnswer}
             onResetPractice={store.resetSubjectPractice}
+            onAddCustomNote={store.addCustomNote}
+            onDeleteCustomNote={store.deleteCustomNote}
+            onAddCustomFormula={store.addCustomFormula}
+            onDeleteCustomFormula={store.deleteCustomFormula}
+            onAddCustomQuestions={store.addCustomQuestions}
+            onDeleteCustomQuestion={store.deleteCustomQuestion}
             onBack={() => navigate('subjects')}
             onStartMock={() => navigate('mock')}
           />
@@ -178,6 +189,7 @@ export default function App() {
 
         {view === 'mock' && (
           <MockTestView
+            subjects={mergedSubjects}
             mockHistory={store.mockHistory}
             isBookmarked={store.isBookmarked}
             onToggleBookmark={store.toggleBookmark}
@@ -195,15 +207,13 @@ export default function App() {
         )}
       </main>
 
-      {/* Quiet Desktop Footer */}
       <footer className="hidden md:block border-t border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-[#0B1120]">
         <div className="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
           <span>Mizoram Police Constable (UB) Written Exam Preparation</span>
-          <span>Progress and bookmarks are saved automatically on this device</span>
+          <span>Offline syllabus, bookmarks & Infinity chapters saved on this device</span>
         </div>
       </footer>
 
-      {/* Mobile Fixed Bottom Tab Bar (58px + safe area; hidden during active timed exam) */}
       {!isExamRunning && (
         <nav
           aria-label="Mobile navigation"

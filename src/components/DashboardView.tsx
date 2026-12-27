@@ -1,26 +1,36 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Award,
   BookOpen,
   Bookmark,
   Brain,
   Calculator,
+  CheckCircle2,
   ChevronRight,
   Clock,
+  FileText,
   Landmark,
   Monitor,
   Play,
   ShieldCheck,
   Target,
-  Award,
-  CheckCircle2,
   XCircle,
 } from 'lucide-react';
-import { EXAM_DATA, HERO_IMAGE_PATH, SUBJECT_SUMMARIES, formatTimeHMS, getTotalStudyItems } from '../data/examData';
+import {
+  EXAM_DATA,
+  HERO_IMAGE_PATH,
+  SUBJECT_SUMMARIES,
+  formatTimeHMS,
+  getMergedTotalStudyItems,
+  getSubjectCompletedCount,
+} from '../data/examData';
 import { MockTestResult, SubjectData, SubjectId } from '../types';
 import { PracticedRecord } from '../hooks/useStudyStore';
+import { SyllabusModal } from './SyllabusModal';
 
 interface DashboardViewProps {
+  subjects: SubjectData[];
   readNotes: string[];
   reviewedFormulas: string[];
   practicedQuestions: PracticedRecord;
@@ -40,27 +50,8 @@ const SUBJECT_ICONS: Record<SubjectId, React.ComponentType<{ className?: string 
   computer: Monitor,
 };
 
-function getSubjectCompletedCount(
-  subject: SubjectData,
-  readNotes: string[],
-  reviewedFormulas: string[],
-  practicedQuestions: PracticedRecord
-): { done: number; total: number } {
-  const notes = subject.notes ?? [];
-  const formulas = subject.formulas ?? [];
-  const noteDone = notes.filter((_, i) => readNotes.includes(`${subject.id}__note_${i}`)).length;
-  const formulaDone = formulas.filter((_, i) =>
-    reviewedFormulas.includes(`${subject.id}__formula_${i}`)
-  ).length;
-  const qDone = subject.questions.filter((_, i) => Boolean(practicedQuestions[`${subject.id}__q_${i}`])).length;
-
-  return {
-    done: noteDone + formulaDone + qDone,
-    total: notes.length + formulas.length + subject.questions.length,
-  };
-}
-
 export const DashboardView: React.FC<DashboardViewProps> = ({
+  subjects,
   readNotes,
   reviewedFormulas,
   practicedQuestions,
@@ -72,11 +63,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenBookmarks,
 }) => {
   const [imageError, setImageError] = useState(false);
+  const [syllabusOpen, setSyllabusOpen] = useState(false);
 
-  const totals = getTotalStudyItems();
-  const completedCount =
-    readNotes.length + reviewedFormulas.length + Object.keys(practicedQuestions).length;
-  const overallPercent = totals.total > 0 ? Math.min(100, Math.round((completedCount / totals.total) * 100)) : 0;
+  const totals = getMergedTotalStudyItems(subjects);
+  const completedCount = subjects.reduce((acc, s) => {
+    return acc + getSubjectCompletedCount(s, readNotes, reviewedFormulas, practicedQuestions).done;
+  }, 0);
+  const overallPercent =
+    totals.total > 0 ? Math.min(100, Math.round((completedCount / totals.total) * 100)) : 0;
 
   const latestMock = mockHistory[0];
   const { exam_info } = EXAM_DATA;
@@ -84,7 +78,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-8 sm:space-y-10">
       {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-slate-900 min-h-[280px] sm:min-h-[300px] flex flex-col justify-end">
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-slate-900 min-h-[290px] sm:min-h-[320px] flex flex-col justify-end">
         {!imageError ? (
           <img
             src={HERO_IMAGE_PATH}
@@ -106,14 +100,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="relative z-10 p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <p className="text-xs sm:text-sm font-medium text-blue-200/95 tracking-wide">
-              HSLC Level · Written Exam Preparation · No Negative Marking
+              Complete HSLC Course · {totals.questionsCount} MCQs · Infinity AI Mode
             </p>
             <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight [text-wrap:balance]">
               {exam_info.title}
             </h1>
             <p className="text-sm sm:text-base text-slate-200/90 leading-relaxed max-w-xl">
-              Master all five subjects with structured chapter notes, mathematics shortcut sheets,
-              step-by-step solutions, and timed mock exams scaled to 300 marks.
+              {totals.notesCount + totals.formulasCount} complete chapters & formula sheets,{' '}
+              {totals.questionsCount} high-probability MCQs with step-by-step solutions, and a full
+              180-minute mock test simulator.
             </p>
 
             {/* Overall Progress Bar */}
@@ -144,11 +139,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={onOpenSubjects}
+              onClick={() => setSyllabusOpen(true)}
               className="min-h-[46px] px-5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 backdrop-blur-sm border border-white/25 text-white font-semibold text-sm inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              <span>Browse Chapters</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <FileText className="w-4 h-4" aria-hidden="true" />
+              <span>Official Syllabus</span>
             </button>
           </div>
         </div>
@@ -156,16 +151,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Official Exam Pattern Summary Strip */}
       <section aria-labelledby="exam-pattern-heading">
-        <div className="flex items-baseline justify-between gap-4 mb-3.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3.5">
           <h2
             id="exam-pattern-heading"
             className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100"
           >
             Official Exam Pattern
           </h2>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            3 marks per question · Negative marking: {exam_info.negative_marking}
-          </span>
+          <button
+            type="button"
+            onClick={() => setSyllabusOpen(true)}
+            className="text-xs sm:text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+          >
+            <span>View Full Syllabus, PET & Interview (50 Marks)</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -174,7 +174,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50">
               {exam_info.total_questions}
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Objective MCQs</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {totals.questionsCount} loaded in bank
+            </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] p-4 sm:p-5">
@@ -182,7 +184,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50">
               {exam_info.total_marks}
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">HSLC Standard</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              3 marks/Q · No negative
+            </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] p-4 sm:p-5">
@@ -228,12 +232,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={onOpenSubjects}
             className="text-xs sm:text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
           >
-            View syllabus
+            Browse syllabus
           </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {EXAM_DATA.subjects.map((subject) => {
+          {subjects.map((subject) => {
             const Icon = SUBJECT_ICONS[subject.id];
             const progress = getSubjectCompletedCount(
               subject,
@@ -243,13 +247,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             );
             const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
             const summary = SUBJECT_SUMMARIES[subject.id];
+            const chapterCount =
+              subject.id === 'mathematics'
+                ? subject.formulas?.length ?? 0
+                : subject.notes?.length ?? 0;
 
             return (
               <button
                 key={subject.id}
                 type="button"
                 onClick={() => onOpenSubject(subject.id)}
-                className="group text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] p-5 hover:border-blue-300 dark:hover:border-blue-500/50 transition-colors cursor-pointer flex flex-col justify-between min-h-[178px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                className="group text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] p-5 hover:border-blue-300 dark:hover:border-blue-500/50 transition-colors cursor-pointer flex flex-col justify-between min-h-[186px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3">
@@ -268,6 +276,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 leading-relaxed line-clamp-2">
                       {summary.focus}
                     </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 font-mono tabular-nums">
+                      {chapterCount} {subject.id === 'mathematics' ? 'formula sheets' : 'chapters'} ·{' '}
+                      {subject.questions.length} MCQs
+                    </p>
                   </div>
                 </div>
 
@@ -278,7 +290,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </span>
                     <span className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-400">
                       Study
-                      <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                      <ChevronRight
+                        className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
                     </span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -296,7 +311,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={onOpenBookmarks}
-            className="group text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/50 p-5 hover:border-amber-300 dark:hover:border-amber-500/40 transition-colors cursor-pointer flex flex-col justify-between min-h-[178px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            className="group text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/50 p-5 hover:border-amber-300 dark:hover:border-amber-500/40 transition-colors cursor-pointer flex flex-col justify-between min-h-[186px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
@@ -320,14 +335,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="text-slate-500 dark:text-slate-400">Quick revision sheet</span>
               <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
                 Open
-                <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                <ChevronRight
+                  className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </span>
             </div>
           </button>
         </div>
       </section>
 
-      {/* Latest Mock Test Attempt (Shown once user completes a test) */}
+      {/* Latest Mock Test Attempt */}
       {latestMock && (
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
@@ -383,6 +401,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </section>
       )}
+
+      <SyllabusModal
+        open={syllabusOpen}
+        onClose={() => setSyllabusOpen(false)}
+        onOpenSubject={(id) => onOpenSubject(id)}
+      />
     </div>
   );
 };

@@ -15,11 +15,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { EXAM_DATA, formatTimeHMS, getAllQuestions } from '../data/examData';
-import { BookmarkItem, MockTestResult } from '../types';
+import { EXAM_DATA, formatTimeHMS, getAllMergedQuestions } from '../data/examData';
+import { BookmarkItem, MockTestResult, SubjectData } from '../types';
 import { ExplanationBox } from './ExplanationBox';
 
 interface MockTestViewProps {
+  subjects: SubjectData[];
   mockHistory: MockTestResult[];
   isBookmarked: (id: string) => boolean;
   onToggleBookmark: (item: Omit<BookmarkItem, 'savedAt'>) => void;
@@ -30,16 +31,17 @@ interface MockTestViewProps {
 type ExamPhase = 'lobby' | 'active' | 'result';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
-const TOTAL_EXAM_SECONDS = EXAM_DATA.exam_info.duration_minutes * 60; // 180 minutes = 10,800s
+const TOTAL_EXAM_SECONDS = EXAM_DATA.exam_info.duration_minutes * 60; // 180 minutes
 
 export const MockTestView: React.FC<MockTestViewProps> = ({
+  subjects,
   mockHistory,
   isBookmarked,
   onToggleBookmark,
   onSaveResult,
   onExitActiveExamChange,
 }) => {
-  const questions = useMemo(() => getAllQuestions(), []);
+  const questions = useMemo(() => getAllMergedQuestions(subjects), [subjects]);
   const [phase, setPhase] = useState<ExamPhase>('lobby');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -105,7 +107,10 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
 
       const rawMarks = correctCount * 3;
       const maxRawMarks = questions.length * 3;
-      const scaledMarks = Math.round((correctCount / questions.length) * EXAM_DATA.exam_info.total_marks);
+      const scaledMarks =
+        questions.length === 100
+          ? rawMarks
+          : Math.round((correctCount / questions.length) * EXAM_DATA.exam_info.total_marks);
       const passed = scaledMarks >= EXAM_DATA.exam_info.qualifying_marks;
 
       const result: MockTestResult = {
@@ -165,11 +170,11 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
     setPhase('active');
   };
 
-  const currentQuestion = questions[currentIndex];
+  const currentQuestion = questions[currentIndex] ?? questions[0];
   const answeredCount = Object.keys(answers).length;
   const markedCount = markedIds.length;
   const unansweredCount = questions.length - answeredCount;
-  const isLowTime = remainingSeconds < 600; // < 10 minutes
+  const isLowTime = remainingSeconds < 600;
 
   const toggleMark = (uid: string) => {
     setMarkedIds((prev) => (prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]));
@@ -189,6 +194,8 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
 
   // Lobby View
   if (phase === 'lobby') {
+    const isExact100 = questions.length === 100;
+
     return (
       <div className="space-y-6">
         <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] p-6 sm:p-8 space-y-6">
@@ -200,9 +207,9 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
               {EXAM_DATA.exam_info.title}
             </h1>
             <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-              Practice under real exam timing with a live 180-minute countdown timer, question palette
-              (answered, unanswered, marked for review), auto-submit on timeout, and a detailed
-              scorecard evaluated against the 40% qualifying threshold.
+              Practice under authentic exam timing with all {questions.length} syllabus & Infinity
+              Mode MCQs, live 180-minute countdown timer, question palette, auto-submit, and a
+              detailed 300-mark pass/fail scorecard.
             </p>
           </div>
 
@@ -213,7 +220,7 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
                 {questions.length} MCQs
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Scaled to 100-Q paper
+                {isExact100 ? 'Exact official paper' : 'Official + Infinity pool'}
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900/50 p-4">
@@ -222,7 +229,7 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
                 300
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                3 marks/Q (scaled ×10)
+                {isExact100 ? '3 marks per question' : 'Scaled cleanly to 300'}
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900/50 p-4">
@@ -230,7 +237,9 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
               <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1">
                 180 Min
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Auto-submits at 00:00</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Auto-submits at 00:00
+              </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900/50 p-4">
               <div className="text-xs text-slate-500 dark:text-slate-400">Qualifying Mark</div>
@@ -245,13 +254,13 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
             <p className="font-semibold text-slate-900 dark:text-slate-100">Exam Instructions</p>
             <ul className="space-y-1.5 list-disc list-inside leading-relaxed">
               <li>
-                All {questions.length} verified questions from the 5 official subjects are included and
-                proportionally scaled to 300 marks (raw score at 3 marks/Q is also displayed).
+                Includes all {questions.length} MCQs across GK & History, Mathematics, General
+                English, Reasoning & IQ, and Computer Knowledge.
               </li>
               <li>No negative marking for incorrect or unanswered questions.</li>
               <li>
-                Use <strong>Mark for Review</strong> to flag tricky items and jump freely using the
-                Question Palette.
+                Use <strong>Mark Review</strong> to flag questions and jump freely via the
+                scrollable Question Palette.
               </li>
               <li>The test automatically submits when the 180-minute countdown timer ends.</li>
             </ul>
@@ -264,7 +273,7 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
               className="min-h-[48px] px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Play className="w-4 h-4" aria-hidden="true" />
-              <span>Begin Mock Test</span>
+              <span>Begin Mock Test ({questions.length} Qs)</span>
             </button>
           </div>
         </div>
@@ -280,8 +289,8 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 pr-4 font-medium">Date</th>
-                    <th className="py-2.5 px-4 font-medium">Scaled Score</th>
-                    <th className="py-2.5 px-4 font-medium">Raw Correct</th>
+                    <th className="py-2.5 px-4 font-medium">Score</th>
+                    <th className="py-2.5 px-4 font-medium">Correct</th>
                     <th className="py-2.5 px-4 font-medium">Time Used</th>
                     <th className="py-2.5 pl-4 font-medium text-right">Status</th>
                   </tr>
@@ -380,8 +389,8 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
                   {latestResult.scaledMarks} / 300 Marks
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                  Raw score: {latestResult.rawMarks}/{latestResult.maxRawMarks} ({latestResult.correctCount}{' '}
-                  of {latestResult.totalQuestions} correct at 3 marks/Q)
+                  {latestResult.correctCount} of {latestResult.totalQuestions} correct (
+                  {latestResult.rawMarks}/{latestResult.maxRawMarks} raw marks at 3 marks/Q)
                   {latestResult.autoSubmitted ? ' · Auto-submitted when timer expired' : ''}
                 </p>
               </div>
@@ -397,7 +406,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
             </button>
           </div>
 
-          {/* Score Progress Bar vs Qualifying Mark */}
           <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>Score against 300 Marks</span>
@@ -418,7 +426,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
             </div>
           </div>
 
-          {/* Stats Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 p-4">
               <div className="text-xs text-slate-500 dark:text-slate-400">Correct</div>
@@ -446,7 +453,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
             </div>
           </div>
 
-          {/* Subject Breakdown */}
           <div className="pt-2">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
               Subject-wise Breakdown
@@ -469,7 +475,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
           </div>
         </section>
 
-        {/* Detailed Answer Review */}
         <section className="space-y-4">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
             Answer Key & Detailed Explanations
@@ -577,10 +582,10 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
     );
   }
 
-  // Palette Renderer (Shared between desktop panel & mobile drawer)
+  // Palette Renderer
   const renderPalette = () => (
     <div className="space-y-4">
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-5 gap-2 max-h-[340px] lg:max-h-[420px] overflow-y-auto pr-1">
         {questions.map((q, idx) => {
           const isCurrent = idx === currentIndex;
           const isAnswered = Boolean(answers[q.uid]);
@@ -608,14 +613,14 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
               aria-label={`Question ${idx + 1}${isAnswered ? ', answered' : ', unanswered'}${
                 isMarked ? ', marked for review' : ''
               }`}
-              className={`min-h-[44px] rounded-xl border font-mono text-sm font-semibold tabular-nums flex items-center justify-center relative transition-colors cursor-pointer ${cellStyle} ${
-                isCurrent ? 'ring-2 ring-offset-2 ring-blue-600 dark:ring-offset-[#131C31]' : ''
+              className={`min-h-[40px] rounded-xl border font-mono text-xs sm:text-sm font-semibold tabular-nums flex items-center justify-center relative transition-colors cursor-pointer ${cellStyle} ${
+                isCurrent ? 'ring-2 ring-offset-1 ring-blue-600 dark:ring-offset-[#131C31]' : ''
               }`}
             >
               {idx + 1}
               {isMarked && (
                 <Flag
-                  className="w-2.5 h-2.5 absolute top-1 right-1"
+                  className="w-2 h-2 absolute top-1 right-1"
                   fill="currentColor"
                   aria-hidden="true"
                 />
@@ -658,7 +663,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Compact Exam Status Bar */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] px-4 py-3 flex items-center justify-between gap-3 sticky top-14 lg:top-20 z-20">
         <div className="flex items-center gap-3 min-w-0">
           <div
@@ -697,9 +701,7 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
         </div>
       </div>
 
-      {/* Main Split Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Question Canvas */}
         <div className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] p-5 sm:p-7 space-y-6">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -747,7 +749,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
             })}
           </div>
 
-          {/* Action Controls */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <button
@@ -759,7 +760,11 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
                     : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
-                <Flag className="w-4 h-4" fill={isCurrentMarked ? 'currentColor' : 'none'} aria-hidden="true" />
+                <Flag
+                  className="w-4 h-4"
+                  fill={isCurrentMarked ? 'currentColor' : 'none'}
+                  aria-hidden="true"
+                />
                 <span>{isCurrentMarked ? 'Unmark' : 'Mark Review'}</span>
               </button>
 
@@ -808,7 +813,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
           </div>
         </div>
 
-        {/* Desktop Question Palette */}
         <aside className="hidden lg:block lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131C31] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -822,7 +826,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
         </aside>
       </div>
 
-      {/* Mobile Palette Bottom Sheet */}
       {paletteOpen && (
         <div
           className="fixed inset-0 z-50 lg:hidden flex items-end bg-black/50 backdrop-blur-sm"
@@ -835,7 +838,7 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
             <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto" />
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Question Palette
+                Question Palette ({questions.length} Qs)
               </h3>
               <button
                 type="button"
@@ -851,7 +854,6 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
         </div>
       )}
 
-      {/* In-Page Submit Confirmation Modal */}
       {confirmSubmitOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
@@ -876,7 +878,9 @@ export const MockTestView: React.FC<MockTestViewProps> = ({
                   Submit Mock Test?
                 </h3>
                 <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                  You still have <span className="font-mono tabular-nums">{formatTimeHMS(remainingSeconds)}</span> remaining.
+                  You still have{' '}
+                  <span className="font-mono tabular-nums">{formatTimeHMS(remainingSeconds)}</span>{' '}
+                  remaining.
                 </p>
               </div>
             </div>
