@@ -15,10 +15,24 @@ import { SubjectsView } from './components/SubjectsView';
 import { SubjectDetailView } from './components/SubjectDetailView';
 import { MockTestView } from './components/MockTestView';
 import { BookmarksView } from './components/BookmarksView';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
+
+function getInitialView(): AppView {
+  try {
+    const param = new URLSearchParams(window.location.search).get('view');
+    if (param === 'mock' || param === 'subjects' || param === 'bookmarks' || param === 'home') {
+      return param;
+    }
+  } catch {
+    // Ignore URL parsing errors
+  }
+  return 'home';
+}
 
 export default function App() {
   const store = useStudyStore();
-  const [view, setView] = useState<AppView>('home');
+  const [view, setView] = useState<AppView>(() => getInitialView());
   const [activeSubjectId, setActiveSubjectId] = useState<SubjectId>('gk_history');
   const [subjectInitialTab, setSubjectInitialTab] = useState<'study' | 'practice'>('study');
   const [isExamRunning, setIsExamRunning] = useState(false);
@@ -89,8 +103,9 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Theme Toggle */}
+          {/* Zone 3: Install Prompt & Theme Toggle */}
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton />
             <button
               type="button"
               onClick={store.toggleDarkMode}
@@ -224,6 +239,8 @@ export default function App() {
           </div>
         </nav>
       )}
+
+      <OfflineIndicator />
     </div>
   );
 }
