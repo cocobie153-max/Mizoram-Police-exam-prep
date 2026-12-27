@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 const SUBJECT_LABELS = {
   gk_history: 'General Knowledge & History (with focus on Mizoram History, Geography, Indian Polity & BNS/Laws)',
